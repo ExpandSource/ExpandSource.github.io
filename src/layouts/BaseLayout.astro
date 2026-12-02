@@ -24,6 +24,21 @@ const canonicalURL = new URL(Astro.url.pathname, SITE.url);
 <html lang="ko" class="dark">
   <head>
     <meta charset="UTF-8" />
+    <script is:inline>
+      if (
+        window.location.protocol === 'http:' &&
+        (window.location.hostname === 'expandsource.com' ||
+          window.location.hostname === 'www.expandsource.com')
+      ) {
+        window.location.replace(
+          'https://' +
+            window.location.host +
+            window.location.pathname +
+            window.location.search +
+            window.location.hash
+        );
+      }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
     <meta name="theme-color" content="#09090b" />
