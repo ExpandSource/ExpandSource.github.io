@@ -1,0 +1,76 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('lab');
+  return entries.map((entry) => ({
+    params: { slug: entry.id },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+---
+
+<BaseLayout
+  title={`${entry.data.title} — ${SITE.name}`}
+  description={entry.data.summary}
+>
+  <article class="mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
+    <a
+      href="/lab"
+      class="inline-flex items-center gap-1.5 font-mono text-xs text-zinc-500 transition-colors hover:text-zinc-200"
+    >
+      ← /lab
+    </a>
+
+    <header class="mt-6 space-y-4 border-b border-zinc-900 pb-8">
+      <div class="flex flex-wrap items-center gap-3 font-mono text-[11px] text-zinc-500">
+        <span>{entry.data.code}</span>
+        <span>·</span>
+        <span>{entry.data.category}</span>
+        <span>·</span>
+        <span class="text-zinc-300">{entry.data.status}</span>
+      </div>
+
+      <h1 class="text-3xl font-semibold tracking-tight text-zinc-100">
+        {entry.data.title}
+      </h1>
+      <p class="text-sm leading-relaxed text-zinc-400 sm:text-base">
+        {entry.data.summary}
+      </p>
+
+      {(entry.data.liveUrl || entry.data.repoUrl) && (
+        <div class="flex flex-wrap gap-3 pt-2 font-mono text-xs">
+          {entry.data.liveUrl && (
+            <a
+              href={entry.data.liveUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="border border-zinc-200 bg-zinc-100 px-3.5 py-2 text-zinc-950 transition-colors hover:bg-white"
+            >
+              Launch ↗
+            </a>
+          )}
+          {entry.data.repoUrl && (
+            <a
+              href={entry.data.repoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="border border-zinc-800 px-3.5 py-2 text-zinc-300 transition-colors hover:border-zinc-500 hover:text-white"
+            >
+              Source ↗
+            </a>
+          )}
+        </div>
+      )}
+    </header>
+
+    <div class="mt-10 space-y-5 text-sm leading-7 text-zinc-300 [&_h2]:mt-8 [&_h2]:font-mono [&_h2]:text-base [&_h2]:font-medium [&_h2]:text-zinc-100 [&_code]:bg-zinc-900 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-zinc-200 [&_ul]:list-disc [&_ul]:pl-5">
+      <Content />
+    </div>
+  </article>
+</BaseLayout>

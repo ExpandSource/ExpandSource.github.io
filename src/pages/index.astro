@@ -1,0 +1,599 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+
+const rooms = [
+  {
+    index: '01',
+    title: 'Curriculum',
+    tech: 'D3.js Force Graph',
+    description: 'Explore IT, AI, and Data training domains, lecture topics, and learner cohorts.',
+    href: '/curriculum',
+  },
+  {
+    index: '02',
+    title: 'Lab',
+    tech: 'k-Means ML Sandbox',
+    description: 'Interactive 2D clustering & Voronoi decision boundary visualizer + archive.',
+    href: '/lab',
+  },
+  {
+    index: '03',
+    title: 'Shader',
+    tech: 'GLSL Loss Landscape',
+    description: 'Real-time GPU optimization contour field with live gradient magnitude probe.',
+    href: '/shader',
+  },
+  {
+    index: '04',
+    title: 'About',
+    tech: 'Track Record · Index',
+    description: 'Teaching & training spectrum, verified credentials, and GitHub repository.',
+    href: '/about',
+  },
+];
+---
+
+<BaseLayout title={`${SITE.name} — IT · AI · Data Education & Training`} fullHeight>
+  <section class="relative flex flex-1 flex-col justify-between overflow-hidden">
+    <!-- Three.js WebGL Viewport -->
+    <div
+      id="three-stage"
+      class="absolute inset-0 z-0 cursor-grab active:cursor-grabbing"
+      aria-label="Interactive Three.js AI and Engineering 3D Model"
+    ></div>
+
+    <!-- Foreground Editorial Overlay -->
+    <div class="pointer-events-none relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-between px-5 py-10 sm:px-8 sm:py-14">
+      <!-- Top Telemetry & Model Switcher -->
+      <div class="flex flex-wrap items-center justify-between gap-4 font-mono text-[11px] text-zinc-500">
+        <div class="flex items-center gap-3">
+          <span class="text-zinc-300">THREE.JS // WEBGL</span>
+          <span class="hidden sm:inline">·</span>
+          <span id="three-stats" class="hidden sm:inline">60 FPS · NEURAL_NET</span>
+        </div>
+
+        <div class="pointer-events-auto flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            data-geo="neural"
+            class="three-mode-btn border border-zinc-200 bg-zinc-100 px-2.5 py-1 text-[10px] text-zinc-950 transition-colors"
+          >
+            01 NEURAL
+          </button>
+          <button
+            type="button"
+            data-geo="loss"
+            class="three-mode-btn border border-zinc-800 bg-[#09090b]/80 px-2.5 py-1 text-[10px] text-zinc-400 transition-colors hover:border-zinc-500 hover:text-zinc-100"
+          >
+            02 LOSS SURFACE
+          </button>
+          <button
+            type="button"
+            data-geo="mesh"
+            class="three-mode-btn border border-zinc-800 bg-[#09090b]/80 px-2.5 py-1 text-[10px] text-zinc-400 transition-colors hover:border-zinc-500 hover:text-zinc-100"
+          >
+            03 CLOUD MESH
+          </button>
+        </div>
+      </div>
+
+      <!-- Center Stark Title -->
+      <div class="my-12 max-w-2xl space-y-5 sm:my-16">
+        <p class="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-400">
+          IT · AI · Data Education &amp; Hands-on Training
+        </p>
+        <h1 class="text-4xl font-semibold tracking-tight text-zinc-100 sm:text-5xl lg:text-[3.75rem] lg:leading-[1.08]">
+          ExpandSource Lab
+        </h1>
+        <div class="space-y-2">
+          <p class="max-w-xl text-base leading-relaxed text-zinc-300 sm:text-lg">
+            Applied AI, cloud backend engineering, and data training built around real-world projects.
+          </p>
+          <p class="max-w-lg text-sm leading-relaxed text-zinc-500">
+            생성형 AI · 클라우드 백엔드 · DevOps · 데이터 DX 실무 교육과 현장 훈련을 운영하는 엑소랩입니다.
+          </p>
+        </div>
+        <p class="font-mono text-[10px] tracking-wider text-zinc-600">
+          DRAG TO ORBIT 3D MODEL · SWITCH VISUALIZATION ABOVE
+        </p>
+      </div>
+
+      <!-- Bottom 4-Room Exploration Grid -->
+      <div class="pointer-events-auto border-t border-zinc-800/80">
+        <div class="grid divide-y divide-zinc-800/80 sm:grid-cols-2 sm:divide-y lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+          {rooms.map((room) => (
+            <a
+              href={room.href}
+              class="group flex flex-col justify-between gap-4 bg-[#09090b]/75 p-5 backdrop-blur-sm transition-colors hover:bg-zinc-900/85 sm:p-6"
+            >
+              <div class="space-y-2">
+                <div class="flex items-center justify-between font-mono text-[10px] text-zinc-500">
+                  <span>{room.index}</span>
+                  <span class="text-zinc-600 transition-colors group-hover:text-zinc-400">
+                    {room.tech}
+                  </span>
+                </div>
+                <h2 class="flex items-center justify-between text-base font-medium text-zinc-100">
+                  <span>{room.title}</span>
+                  <span class="font-mono text-xs text-zinc-600 transition-transform duration-200 group-hover:translate-x-1 group-hover:text-zinc-200">
+                    →
+                  </span>
+                </h2>
+                <p class="text-xs leading-relaxed text-zinc-400">
+                  {room.description}
+                </p>
+              </div>
+            </a>
+          ))}
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import * as THREE from 'three';
+
+  let cleanupThree: (() => void) | null = null;
+
+  function initThreeScene() {
+    cleanupThree?.();
+    cleanupThree = null;
+
+    const container = document.getElementById('three-stage');
+    if (!container) return;
+    container.innerHTML = '';
+
+    const statsEl = document.getElementById('three-stats');
+    const modeButtons = document.querySelectorAll<HTMLButtonElement>('.three-mode-btn');
+
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight;
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x09090b, 0.08);
+
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+    camera.position.set(0, 0.35, 6.4);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance',
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height);
+    renderer.setClearColor(0x09090b, 1);
+    container.appendChild(renderer.domElement);
+
+    const pivot = new THREE.Group();
+    scene.add(pivot);
+
+    // Subtle spatial background dust
+    const dustCount = 340;
+    const dustPos = new Float32Array(dustCount * 3);
+    for (let i = 0; i < dustCount; i++) {
+      dustPos[i * 3] = (Math.random() - 0.5) * 18;
+      dustPos[i * 3 + 1] = (Math.random() - 0.5) * 12;
+      dustPos[i * 3 + 2] = (Math.random() - 0.5) * 14 - 2;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    const dustMat = new THREE.PointsMaterial({
+      color: 0x52525b,
+      size: 0.028,
+      transparent: true,
+      opacity: 0.45,
+    });
+    const dustPoints = new THREE.Points(dustGeo, dustMat);
+    scene.add(dustPoints);
+
+    type Mode = 'neural' | 'loss' | 'mesh';
+    let currentMode: Mode = 'neural';
+
+    // Track disposable objects per mode
+    let modeGroup: THREE.Group | null = null;
+    let modeDisposables: Array<{ dispose: () => void }> = [];
+
+    // Per-mode animation hooks
+    interface Signal {
+      from: THREE.Vector3;
+      to: THREE.Vector3;
+      t: number;
+      speed: number;
+    }
+    let neuralSignals: Signal[] = [];
+    let signalPointsAttr: THREE.BufferAttribute | null = null;
+
+    let lossGeo: THREE.BufferGeometry | null = null;
+    let lossBase: Float32Array | null = null;
+    let lossWalkerAttr: THREE.BufferAttribute | null = null;
+    let lossWalkers: Array<{ x: number; z: number; vx: number; vz: number }> = [];
+
+    let meshOrbitAttr: THREE.BufferAttribute | null = null;
+    let meshOrbits: Array<{ radius: number; theta: number; phi: number; speed: number }> = [];
+
+    let activeLabel = 'NEURAL_NET';
+
+    function clearMode() {
+      if (modeGroup) {
+        pivot.remove(modeGroup);
+        modeGroup = null;
+      }
+      modeDisposables.forEach((d) => d.dispose());
+      modeDisposables = [];
+      neuralSignals = [];
+      signalPointsAttr = null;
+      lossGeo = null;
+      lossBase = null;
+      lossWalkerAttr = null;
+      lossWalkers = [];
+      meshOrbitAttr = null;
+      meshOrbits = [];
+    }
+
+    function lossHeight(x: number, z: number, t: number) {
+      return (
+        Math.sin(x * 1.15 + t * 0.4) * Math.cos(z * 1.15 - t * 0.3) * 0.58 +
+        Math.sin(Math.hypot(x, z) * 1.6 - t * 0.5) * 0.25 +
+        (x * x + z * z) * 0.055 -
+        0.45
+      );
+    }
+
+    function buildMode(mode: Mode) {
+      clearMode();
+      currentMode = mode;
+      modeGroup = new THREE.Group();
+      pivot.add(modeGroup);
+
+      if (mode === 'neural') {
+        activeLabel = 'NEURAL_NET (4-LAYER)';
+        const layerSpecs = [
+          { x: -2.1, count: 6, r: 1.05 },
+          { x: -0.7, count: 10, r: 1.45 },
+          { x: 0.7, count: 10, r: 1.45 },
+          { x: 2.1, count: 5, r: 0.9 },
+        ];
+
+        const layers: THREE.Vector3[][] = layerSpecs.map((spec) => {
+          const pts: THREE.Vector3[] = [];
+          for (let i = 0; i < spec.count; i++) {
+            const angle = (i / spec.count) * Math.PI * 2;
+            const ring = i % 2 === 0 ? spec.r : spec.r * 0.52;
+            pts.push(
+              new THREE.Vector3(
+                spec.x,
+                Math.sin(angle) * ring,
+                Math.cos(angle) * ring
+              )
+            );
+          }
+          return pts;
+        });
+
+        // Nodes
+        const allNodes = layers.flat();
+        const nodePos = new Float32Array(allNodes.length * 3);
+        allNodes.forEach((v, i) => {
+          nodePos[i * 3] = v.x;
+          nodePos[i * 3 + 1] = v.y;
+          nodePos[i * 3 + 2] = v.z;
+        });
+        const nodeGeo = new THREE.BufferGeometry();
+        nodeGeo.setAttribute('position', new THREE.BufferAttribute(nodePos, 3));
+        const nodeMat = new THREE.PointsMaterial({
+          color: 0xf4f4f5,
+          size: 0.11,
+          transparent: true,
+          opacity: 0.95,
+        });
+        modeGroup.add(new THREE.Points(nodeGeo, nodeMat));
+        modeDisposables.push(nodeGeo, nodeMat);
+
+        // Synaptic edges
+        const edgeCoords: number[] = [];
+        for (let l = 0; l < layers.length - 1; l++) {
+          const cur = layers[l];
+          const nxt = layers[l + 1];
+          for (let i = 0; i < cur.length; i++) {
+            for (let j = 0; j < nxt.length; j++) {
+              if ((i + j) % 2 === 0 || l === 0 || l === layers.length - 2) {
+                edgeCoords.push(
+                  cur[i].x, cur[i].y, cur[i].z,
+                  nxt[j].x, nxt[j].y, nxt[j].z
+                );
+                if (Math.random() < 0.35) {
+                  neuralSignals.push({
+                    from: cur[i],
+                    to: nxt[j],
+                    t: Math.random(),
+                    speed: 0.25 + Math.random() * 0.45,
+                  });
+                }
+              }
+            }
+          }
+        }
+        const edgeGeo = new THREE.BufferGeometry();
+        edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(edgeCoords, 3));
+        const edgeMat = new THREE.LineBasicMaterial({
+          color: 0x71717a,
+          transparent: true,
+          opacity: 0.22,
+        });
+        modeGroup.add(new THREE.LineSegments(edgeGeo, edgeMat));
+        modeDisposables.push(edgeGeo, edgeMat);
+
+        // Forward-propagation pulse particles
+        const sigArr = new Float32Array(neuralSignals.length * 3);
+        const sigGeo = new THREE.BufferGeometry();
+        signalPointsAttr = new THREE.BufferAttribute(sigArr, 3);
+        sigGeo.setAttribute('position', signalPointsAttr);
+        const sigMat = new THREE.PointsMaterial({
+          color: 0xffffff,
+          size: 0.065,
+          transparent: true,
+          opacity: 0.95,
+        });
+        modeGroup.add(new THREE.Points(sigGeo, sigMat));
+        modeDisposables.push(sigGeo, sigMat);
+      } else if (mode === 'loss') {
+        activeLabel = 'LOSS_LANDSCAPE (SGD)';
+        lossGeo = new THREE.PlaneGeometry(5.6, 5.6, 34, 34);
+        lossGeo.rotateX(-Math.PI / 2);
+
+        const posAttr = lossGeo.attributes.position as THREE.BufferAttribute;
+        lossBase = new Float32Array(posAttr.array.length);
+        lossBase.set(posAttr.array as Float32Array);
+
+        const wireGeo = new THREE.WireframeGeometry(lossGeo);
+        const wireMat = new THREE.LineBasicMaterial({
+          color: 0xa1a1aa,
+          transparent: true,
+          opacity: 0.24,
+        });
+        const wire = new THREE.LineSegments(wireGeo, wireMat);
+        modeGroup.add(wire);
+
+        const ptsMat = new THREE.PointsMaterial({
+          color: 0xd4d4d8,
+          size: 0.032,
+          transparent: true,
+          opacity: 0.55,
+        });
+        modeGroup.add(new THREE.Points(lossGeo, ptsMat));
+        modeDisposables.push(lossGeo, wireGeo, wireMat, ptsMat);
+
+        // Gradient-descent walker particles
+        const walkerCount = 24;
+        lossWalkers = Array.from({ length: walkerCount }, () => ({
+          x: (Math.random() - 0.5) * 4.6,
+          z: (Math.random() - 0.5) * 4.6,
+          vx: 0,
+          vz: 0,
+        }));
+        const wArr = new Float32Array(walkerCount * 3);
+        const wGeo = new THREE.BufferGeometry();
+        lossWalkerAttr = new THREE.BufferAttribute(wArr, 3);
+        wGeo.setAttribute('position', lossWalkerAttr);
+        const wMat = new THREE.PointsMaterial({
+          color: 0xffffff,
+          size: 0.11,
+          transparent: true,
+          opacity: 0.95,
+        });
+        modeGroup.add(new THREE.Points(wGeo, wMat));
+        modeDisposables.push(wGeo, wMat);
+        modeGroup.rotation.x = 0.42;
+      } else {
+        activeLabel = 'CLOUD_SERVICE_MESH';
+        const coreGeo = new THREE.IcosahedronGeometry(1.75, 2);
+        const wireGeo = new THREE.WireframeGeometry(coreGeo);
+        const wireMat = new THREE.LineBasicMaterial({
+          color: 0xa1a1aa,
+          transparent: true,
+          opacity: 0.24,
+        });
+        modeGroup.add(new THREE.LineSegments(wireGeo, wireMat));
+
+        const nodeMat = new THREE.PointsMaterial({
+          color: 0xf4f4f5,
+          size: 0.075,
+          transparent: true,
+          opacity: 0.9,
+        });
+        modeGroup.add(new THREE.Points(coreGeo, nodeMat));
+        modeDisposables.push(coreGeo, wireGeo, wireMat, nodeMat);
+
+        // Orbiting data packets around service mesh
+        const packetCount = 48;
+        meshOrbits = Array.from({ length: packetCount }, () => ({
+          radius: 2.0 + Math.random() * 0.85,
+          theta: Math.random() * Math.PI * 2,
+          phi: (Math.random() - 0.5) * Math.PI,
+          speed: (0.25 + Math.random() * 0.45) * (Math.random() < 0.5 ? 1 : -1),
+        }));
+        const pArr = new Float32Array(packetCount * 3);
+        const pGeo = new THREE.BufferGeometry();
+        meshOrbitAttr = new THREE.BufferAttribute(pArr, 3);
+        pGeo.setAttribute('position', meshOrbitAttr);
+        const pMat = new THREE.PointsMaterial({
+          color: 0xffffff,
+          size: 0.06,
+          transparent: true,
+          opacity: 0.9,
+        });
+        modeGroup.add(new THREE.Points(pGeo, pMat));
+        modeDisposables.push(pGeo, pMat);
+      }
+
+      if (statsEl) statsEl.textContent = `60 FPS · ${activeLabel}`;
+    }
+
+    // Pointer interaction
+    let isDragging = false;
+    let prevX = 0;
+    let prevY = 0;
+    let targetRotX = 0.16;
+    let targetRotY = -0.35;
+    let pointerNormX = 0;
+    let pointerNormY = 0;
+
+    function onPointerDown(e: PointerEvent) {
+      isDragging = true;
+      prevX = e.clientX;
+      prevY = e.clientY;
+    }
+
+    function onPointerMove(e: PointerEvent) {
+      pointerNormX = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerNormY = -(e.clientY / window.innerHeight) * 2 + 1;
+      if (isDragging) {
+        targetRotY += (e.clientX - prevX) * 0.0065;
+        targetRotX += (e.clientY - prevY) * 0.0065;
+        prevX = e.clientX;
+        prevY = e.clientY;
+      }
+    }
+
+    function onPointerUp() {
+      isDragging = false;
+    }
+
+    function onResize() {
+      if (!container) return;
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      pivot.position.x = w >= 1024 ? 1.65 : 0;
+    }
+
+    modeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.geo as Mode | undefined;
+        if (!mode) return;
+        buildMode(mode);
+        modeButtons.forEach((b) => {
+          const active = b === btn;
+          b.className = active
+            ? 'three-mode-btn border border-zinc-200 bg-zinc-100 px-2.5 py-1 text-[10px] text-zinc-950 transition-colors'
+            : 'three-mode-btn border border-zinc-800 bg-[#09090b]/80 px-2.5 py-1 text-[10px] text-zinc-400 transition-colors hover:border-zinc-500 hover:text-zinc-100';
+        });
+      });
+    });
+
+    container.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('resize', onResize);
+
+    buildMode('neural');
+    onResize();
+
+    let rafId = 0;
+    const startTime = performance.now();
+    let lastFpsCheck = startTime;
+    let frameCounter = 0;
+
+    function animate() {
+      rafId = requestAnimationFrame(animate);
+      const now = performance.now();
+      const t = (now - startTime) * 0.001;
+
+      if (currentMode === 'neural' && signalPointsAttr) {
+        const arr = signalPointsAttr.array as Float32Array;
+        for (let i = 0; i < neuralSignals.length; i++) {
+          const s = neuralSignals[i];
+          s.t = (s.t + s.speed * 0.016) % 1;
+          arr[i * 3] = s.from.x + (s.to.x - s.from.x) * s.t;
+          arr[i * 3 + 1] = s.from.y + (s.to.y - s.from.y) * s.t;
+          arr[i * 3 + 2] = s.from.z + (s.to.z - s.from.z) * s.t;
+        }
+        signalPointsAttr.needsUpdate = true;
+      } else if (currentMode === 'loss' && lossGeo && lossBase && lossWalkerAttr) {
+        const posAttr = lossGeo.attributes.position as THREE.BufferAttribute;
+        const arr = posAttr.array as Float32Array;
+        for (let i = 0; i < posAttr.count; i++) {
+          const ix = i * 3;
+          arr[ix + 1] = lossHeight(lossBase[ix], lossBase[ix + 2], t);
+        }
+        posAttr.needsUpdate = true;
+
+        // Update SGD walkers along numerical gradient
+        const wArr = lossWalkerAttr.array as Float32Array;
+        const eps = 0.05;
+        for (let i = 0; i < lossWalkers.length; i++) {
+          const w = lossWalkers[i];
+          const gx = (lossHeight(w.x + eps, w.z, t) - lossHeight(w.x - eps, w.z, t)) / (2 * eps);
+          const gz = (lossHeight(w.x, w.z + eps, t) - lossHeight(w.x, w.z - eps, t)) / (2 * eps);
+          w.vx = w.vx * 0.88 - gx * 0.014;
+          w.vz = w.vz * 0.88 - gz * 0.014;
+          w.x += w.vx;
+          w.z += w.vz;
+          if (Math.abs(w.x) > 2.6 || Math.abs(w.z) > 2.6 || Math.hypot(w.vx, w.vz) < 0.001) {
+            w.x = (Math.random() - 0.5) * 4.6;
+            w.z = (Math.random() - 0.5) * 4.6;
+            w.vx = 0;
+            w.vz = 0;
+          }
+          wArr[i * 3] = w.x;
+          wArr[i * 3 + 1] = lossHeight(w.x, w.z, t) + 0.08;
+          wArr[i * 3 + 2] = w.z;
+        }
+        lossWalkerAttr.needsUpdate = true;
+      } else if (currentMode === 'mesh' && meshOrbitAttr) {
+        const arr = meshOrbitAttr.array as Float32Array;
+        for (let i = 0; i < meshOrbits.length; i++) {
+          const o = meshOrbits[i];
+          o.theta += o.speed * 0.016;
+          arr[i * 3] = o.radius * Math.cos(o.theta) * Math.cos(o.phi);
+          arr[i * 3 + 1] = o.radius * Math.sin(o.phi);
+          arr[i * 3 + 2] = o.radius * Math.sin(o.theta) * Math.cos(o.phi);
+        }
+        meshOrbitAttr.needsUpdate = true;
+      }
+
+      if (!isDragging) {
+        targetRotY += 0.0022;
+      }
+
+      pivot.rotation.y += (targetRotY + pointerNormX * 0.24 - pivot.rotation.y) * 0.05;
+      pivot.rotation.x += (targetRotX - pointerNormY * 0.16 - pivot.rotation.x) * 0.05;
+      dustPoints.rotation.y = t * 0.018;
+
+      renderer.render(scene, camera);
+
+      frameCounter++;
+      if (now - lastFpsCheck >= 750) {
+        const fps = Math.round((frameCounter * 1000) / (now - lastFpsCheck));
+        frameCounter = 0;
+        lastFpsCheck = now;
+        if (statsEl) statsEl.textContent = `${fps} FPS · ${activeLabel}`;
+      }
+    }
+
+    animate();
+
+    cleanupThree = () => {
+      cancelAnimationFrame(rafId);
+      container.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('resize', onResize);
+      clearMode();
+      dustGeo.dispose();
+      dustMat.dispose();
+      renderer.dispose();
+    };
+  }
+
+  document.addEventListener('astro:page-load', initThreeScene);
+  document.addEventListener('astro:before-swap', () => {
+    cleanupThree?.();
+    cleanupThree = null;
+  });
+</script>

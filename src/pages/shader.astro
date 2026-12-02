@@ -1,0 +1,512 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+---
+
+<BaseLayout
+  title={`Shader — ${SITE.name}`}
+  description="Real-time WebGL GLSL Non-Convex Loss Landscape & Interactive Gradient Descent Trajectory Visualizer"
+>
+  <section class="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+    <!-- Header -->
+    <div class="mb-8 flex flex-col justify-between gap-4 border-b border-zinc-900 pb-6 md:flex-row md:items-end">
+      <div class="space-y-2">
+        <p class="font-mono text-[11px] uppercase tracking-widest text-zinc-500">
+          GPU Visualizer / WebGL GLSL + Gradient Descent
+        </p>
+        <h1 class="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+          Loss Landscape &amp; Optimizer Probe
+        </h1>
+        <p class="max-w-xl text-sm text-zinc-400">
+          A non-convex loss function <code class="font-mono text-zinc-200">L(θ₁, θ₂)</code> rendered per-pixel on the GPU. Click anywhere on the contour surface to launch a gradient descent trajectory and inspect local minima.
+          <span class="mt-1 block text-xs text-zinc-500">등고선 위를 클릭해 초기 파라미터(θ₁, θ₂)를 배치하고 학습률·정규화에 따른 경사하강 경로를 관찰해 보세요.</span>
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2 font-mono text-[11px]">
+        <button
+          type="button"
+          id="shader-clear-btn"
+          class="border border-zinc-800 bg-[#0b0b0e] px-3 py-1.5 text-zinc-300 transition-colors hover:border-zinc-500 hover:text-white"
+        >
+          CLEAR PATHS
+        </button>
+        <button
+          type="button"
+          id="shader-reset-btn"
+          class="border border-zinc-800 bg-[#0b0b0e] px-3 py-1.5 text-zinc-500 transition-colors hover:border-zinc-500 hover:text-zinc-200"
+        >
+          RESET HYPERPARAMS
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Shader Viewport + Hyperparameter Controls -->
+    <div class="grid gap-6 lg:grid-cols-12">
+      <!-- Raw WebGL + Trajectory Overlay -->
+      <div class="relative overflow-hidden border border-zinc-800/90 bg-[#09090b] lg:col-span-9">
+        <div class="relative h-[420px] w-full sm:h-[520px]">
+          <canvas
+            id="glsl-canvas"
+            class="absolute inset-0 block h-full w-full"
+            aria-label="WebGL GLSL Non-Convex Loss Landscape"
+          ></canvas>
+          <canvas
+            id="gd-overlay"
+            class="absolute inset-0 block h-full w-full cursor-crosshair touch-none"
+            aria-label="Gradient Descent Trajectory Overlay"
+          ></canvas>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-900 bg-[#09090b] px-4 py-2 font-mono text-[10px] text-zinc-500">
+          <span>CLICK ANYWHERE TO DROP SGD + MOMENTUM TRAJECTORY</span>
+          <span id="shader-probe" class="text-zinc-300">θ (0.00, 0.00) · L = 0.00 · ‖∇L‖ = 0.00</span>
+        </div>
+      </div>
+
+      <!-- Hyperparameters & Notes -->
+      <aside class="flex flex-col justify-between border border-zinc-800/90 bg-[#0b0b0e] p-6 lg:col-span-3">
+        <div class="space-y-6">
+          <div class="border-b border-zinc-900 pb-3">
+            <p class="font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+              Hyperparameters
+            </p>
+          </div>
+
+          <div class="space-y-5 font-mono text-[11px]">
+            <label class="block space-y-2">
+              <div class="flex justify-between text-zinc-400">
+                <span>Learning Rate (η)</span>
+                <span id="val-lr" class="text-zinc-200">0.035</span>
+              </div>
+              <input
+                id="ctrl-lr"
+                type="range"
+                min="0.005"
+                max="0.12"
+                step="0.005"
+                value="0.035"
+                class="w-full accent-zinc-100"
+              />
+            </label>
+
+            <label class="block space-y-2">
+              <div class="flex justify-between text-zinc-400">
+                <span>L2 Reg (λ)</span>
+                <span id="val-reg" class="text-zinc-200">0.12</span>
+              </div>
+              <input
+                id="ctrl-reg"
+                type="range"
+                min="0.0"
+                max="0.50"
+                step="0.02"
+                value="0.12"
+                class="w-full accent-zinc-100"
+              />
+            </label>
+
+            <label class="block space-y-2">
+              <div class="flex justify-between text-zinc-400">
+                <span>Non-Convexity</span>
+                <span id="val-nonconvex" class="text-zinc-200">0.95</span>
+              </div>
+              <input
+                id="ctrl-nonconvex"
+                type="range"
+                min="0.0"
+                max="1.8"
+                step="0.05"
+                value="0.95"
+                class="w-full accent-zinc-100"
+              />
+            </label>
+
+            <label class="block space-y-2">
+              <div class="flex justify-between text-zinc-400">
+                <span>Contour Levels</span>
+                <span id="val-contours" class="text-zinc-200">12</span>
+              </div>
+              <input
+                id="ctrl-contours"
+                type="range"
+                min="4"
+                max="24"
+                step="1"
+                value="12"
+                class="w-full accent-zinc-100"
+              />
+            </label>
+          </div>
+
+          <div class="space-y-2 border-t border-zinc-900 pt-5 text-xs leading-relaxed text-zinc-500">
+            <p class="font-mono text-[10px] uppercase tracking-widest text-zinc-400">
+              Teaching Note
+            </p>
+            <p>
+              L2 정규화(λ)를 높이면 여러 지역 최솟값(Local Minima)이 원점 쪽 단일 골짜기로 매끄럽게 수렴하는 현상을 직관적으로 확인할 수 있습니다.
+            </p>
+          </div>
+        </div>
+
+        <div class="mt-8 border-t border-zinc-900 pt-4 font-mono text-[11px] text-zinc-600">
+          Next: <a href="/about" class="text-zinc-300 underline decoration-zinc-700 underline-offset-4 hover:text-white">About ExpandSource Lab →</a>
+        </div>
+      </aside>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  let cleanupShader: (() => void) | null = null;
+
+  const VERT_SRC = `
+    attribute vec2 a_pos;
+    void main() {
+      gl_Position = vec4(a_pos, 0.0, 1.0);
+    }
+  `;
+
+  const FRAG_SRC = `
+    precision highp float;
+
+    uniform vec2 u_res;
+    uniform float u_reg;
+    uniform float u_nonconvex;
+    uniform float u_contours;
+    uniform float u_phase;
+
+    float lossFn(vec2 p) {
+      // Multi-basin non-convex objective + L2 regularization
+      float base = 0.35 * dot(p, p) * (0.4 + u_reg * 2.2);
+      float ripples = u_nonconvex * (
+        0.55 * sin(p.x * 1.85 + u_phase) * cos(p.y * 1.85 - u_phase * 0.5)
+        + 0.32 * cos(length(p - vec2(1.15, -0.75)) * 2.3)
+        - 0.28 * exp(-dot(p + vec2(1.1, 0.9), p + vec2(1.1, 0.9)) * 0.9)
+      );
+      return base + ripples + 1.2;
+    }
+
+    void main() {
+      vec2 uv = gl_FragCoord.xy / u_res.xy;
+      float aspect = u_res.x / u_res.y;
+      vec2 p = vec2((uv.x - 0.5) * 2.0 * aspect * 2.1, (uv.y - 0.5) * 2.0 * 2.1);
+
+      float v = lossFn(p);
+
+      // Iso-loss contour lines
+      float scaled = v * u_contours * 0.55;
+      float f = fract(scaled);
+      float line = smoothstep(0.0, 0.045, f) * (1.0 - smoothstep(0.045, 0.11, f));
+
+      // Elevation shading: darker = lower loss valley, brighter = higher ridge
+      float elev = clamp(v * 0.17, 0.0, 0.36);
+      float shade = 0.03 + elev * 0.55 + line * 0.52;
+
+      // Subtle axis crosshairs at theta = (0, 0)
+      float axis = (1.0 - smoothstep(0.0, 0.012, abs(p.x))) * 0.10
+                 + (1.0 - smoothstep(0.0, 0.012, abs(p.y))) * 0.10;
+      shade += axis;
+
+      gl_FragColor = vec4(vec3(shade * 0.96, shade * 0.97, shade), 1.0);
+    }
+  `;
+
+  function initShaderRoom() {
+    cleanupShader?.();
+    cleanupShader = null;
+
+    const glCanvas = document.getElementById('glsl-canvas') as HTMLCanvasElement | null;
+    const hudCanvas = document.getElementById('gd-overlay') as HTMLCanvasElement | null;
+    if (!glCanvas || !hudCanvas) return;
+
+    const gl = glCanvas.getContext('webgl');
+    const ctx = hudCanvas.getContext('2d');
+    if (!gl || !ctx) return;
+
+    const probeEl = document.getElementById('shader-probe');
+    const clearBtn = document.getElementById('shader-clear-btn');
+    const resetBtn = document.getElementById('shader-reset-btn');
+
+    const ctrlLr = document.getElementById('ctrl-lr') as HTMLInputElement | null;
+    const ctrlReg = document.getElementById('ctrl-reg') as HTMLInputElement | null;
+    const ctrlNonConvex = document.getElementById('ctrl-nonconvex') as HTMLInputElement | null;
+    const ctrlContours = document.getElementById('ctrl-contours') as HTMLInputElement | null;
+
+    const valLr = document.getElementById('val-lr');
+    const valReg = document.getElementById('val-reg');
+    const valNonConvex = document.getElementById('val-nonconvex');
+    const valContours = document.getElementById('val-contours');
+
+    function compile(type: number, src: string) {
+      if (!gl) return null;
+      const sh = gl.createShader(type);
+      if (!sh) return null;
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        gl.deleteShader(sh);
+        return null;
+      }
+      return sh;
+    }
+
+    const vs = compile(gl.VERTEX_SHADER, VERT_SRC);
+    const fs = compile(gl.FRAGMENT_SHADER, FRAG_SRC);
+    if (!vs || !fs) return;
+
+    const program = gl.createProgram();
+    if (!program) return;
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.linkProgram(program);
+    gl.useProgram(program);
+
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+      gl.STATIC_DRAW
+    );
+
+    const posLoc = gl.getAttribLocation(program, 'a_pos');
+    gl.enableVertexAttribArray(posLoc);
+    gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+    const uRes = gl.getUniformLocation(program, 'u_res');
+    const uReg = gl.getUniformLocation(program, 'u_reg');
+    const uNonConvex = gl.getUniformLocation(program, 'u_nonconvex');
+    const uContours = gl.getUniformLocation(program, 'u_contours');
+    const uPhase = gl.getUniformLocation(program, 'u_phase');
+
+    // Mirror exact loss function in JS for accurate gradient descent trajectories
+    let phase = 0;
+
+    function evalLoss(x: number, y: number) {
+      const reg = Number(ctrlReg?.value ?? 0.12);
+      const nc = Number(ctrlNonConvex?.value ?? 0.95);
+      const base = 0.35 * (x * x + y * y) * (0.4 + reg * 2.2);
+      const d1 = Math.hypot(x - 1.15, y + 0.75);
+      const d2Sq = (x + 1.1) * (x + 1.1) + (y + 0.9) * (y + 0.9);
+      const ripples =
+        nc *
+        (0.55 * Math.sin(x * 1.85 + phase) * Math.cos(y * 1.85 - phase * 0.5) +
+          0.32 * Math.cos(d1 * 2.3) -
+          0.28 * Math.exp(-d2Sq * 0.9));
+      return base + ripples + 1.2;
+    }
+
+    function evalGrad(x: number, y: number): [number, number] {
+      const eps = 0.005;
+      const gx = (evalLoss(x + eps, y) - evalLoss(x - eps, y)) / (2 * eps);
+      const gy = (evalLoss(x, y + eps) - evalLoss(x, y - eps)) / (2 * eps);
+      return [gx, gy];
+    }
+
+    interface Trajectory {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      path: Array<[number, number]>;
+      steps: number;
+    }
+
+    let trajectories: Trajectory[] = [];
+    let cssW = 0;
+    let cssH = 0;
+
+    function screenToParam(sx: number, sy: number): [number, number] {
+      const aspect = cssW / Math.max(1, cssH);
+      const uvx = sx / Math.max(1, cssW);
+      const uvy = 1 - sy / Math.max(1, cssH);
+      return [(uvx - 0.5) * 2 * aspect * 2.1, (uvy - 0.5) * 2 * 2.1];
+    }
+
+    function paramToScreen(px: number, py: number): [number, number] {
+      const aspect = cssW / Math.max(1, cssH);
+      const uvx = px / (2 * aspect * 2.1) + 0.5;
+      const uvy = py / (2 * 2.1) + 0.5;
+      return [uvx * cssW, (1 - uvy) * cssH];
+    }
+
+    function spawnTrajectory(px: number, py: number) {
+      trajectories.push({
+        x: px,
+        y: py,
+        vx: 0,
+        vy: 0,
+        path: [[px, py]],
+        steps: 0,
+      });
+      if (trajectories.length > 10) trajectories.shift();
+    }
+
+    function syncLabels() {
+      if (valLr && ctrlLr) valLr.textContent = Number(ctrlLr.value).toFixed(3);
+      if (valReg && ctrlReg) valReg.textContent = Number(ctrlReg.value).toFixed(2);
+      if (valNonConvex && ctrlNonConvex) valNonConvex.textContent = Number(ctrlNonConvex.value).toFixed(2);
+      if (valContours && ctrlContours) valContours.textContent = ctrlContours.value;
+    }
+
+    [ctrlLr, ctrlReg, ctrlNonConvex, ctrlContours].forEach((el) => {
+      el?.addEventListener('input', syncLabels);
+    });
+
+    clearBtn?.addEventListener('click', () => {
+      trajectories = [];
+    });
+
+    resetBtn?.addEventListener('click', () => {
+      if (ctrlLr) ctrlLr.value = '0.035';
+      if (ctrlReg) ctrlReg.value = '0.12';
+      if (ctrlNonConvex) ctrlNonConvex.value = '0.95';
+      if (ctrlContours) ctrlContours.value = '12';
+      syncLabels();
+    });
+
+    function resize() {
+      if (!glCanvas || !hudCanvas || !gl || !ctx) return;
+      const rect = glCanvas.getBoundingClientRect();
+      cssW = rect.width;
+      cssH = rect.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      glCanvas.width = Math.floor(cssW * dpr);
+      glCanvas.height = Math.floor(cssH * dpr);
+      hudCanvas.width = Math.floor(cssW * dpr);
+      hudCanvas.height = Math.floor(cssH * dpr);
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    let pointerParam: [number, number] | null = null;
+
+    function onPointerMove(e: PointerEvent) {
+      if (!hudCanvas) return;
+      const rect = hudCanvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      const [px, py] = screenToParam(sx, sy);
+      pointerParam = [px, py];
+
+      const loss = evalLoss(px, py);
+      const [gx, gy] = evalGrad(px, py);
+      const gnorm = Math.hypot(gx, gy);
+
+      if (probeEl) {
+        probeEl.textContent = `θ (${px.toFixed(2)}, ${py.toFixed(2)}) · L = ${loss.toFixed(2)} · ‖∇L‖ = ${gnorm.toFixed(2)}`;
+      }
+    }
+
+    function onPointerDown(e: PointerEvent) {
+      if (!hudCanvas) return;
+      const rect = hudCanvas.getBoundingClientRect();
+      const [px, py] = screenToParam(e.clientX - rect.left, e.clientY - rect.top);
+      spawnTrajectory(px, py);
+    }
+
+    hudCanvas.addEventListener('pointermove', onPointerMove);
+    hudCanvas.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('resize', resize);
+
+    resize();
+    syncLabels();
+
+    // Seed two initial trajectories so visitors immediately see optimization in action
+    spawnTrajectory(-1.8, 1.35);
+    spawnTrajectory(1.65, 1.25);
+
+    let rafId = 0;
+
+    function render() {
+      rafId = requestAnimationFrame(render);
+      if (!gl || !ctx || !glCanvas) return;
+
+      phase += 0.0025;
+
+      // 1. Render GPU Loss Landscape
+      gl.uniform2f(uRes, glCanvas.width, glCanvas.height);
+      gl.uniform1f(uReg, Number(ctrlReg?.value ?? 0.12));
+      gl.uniform1f(uNonConvex, Number(ctrlNonConvex?.value ?? 0.95));
+      gl.uniform1f(uContours, Number(ctrlContours?.value ?? 12));
+      gl.uniform1f(uPhase, phase);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+      // 2. Step & render SGD + Momentum trajectories on 2D overlay
+      ctx.clearRect(0, 0, cssW, cssH);
+      const lr = Number(ctrlLr?.value ?? 0.035);
+
+      for (const tr of trajectories) {
+        if (tr.steps < 180) {
+          const [gx, gy] = evalGrad(tr.x, tr.y);
+          tr.vx = tr.vx * 0.82 - lr * gx;
+          tr.vy = tr.vy * 0.82 - lr * gy;
+          tr.x += tr.vx;
+          tr.y += tr.vy;
+          tr.path.push([tr.x, tr.y]);
+          tr.steps++;
+        }
+
+        // Trajectory path
+        ctx.strokeStyle = 'rgba(244, 244, 245, 0.82)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        tr.path.forEach(([px, py], i) => {
+          const [sx, sy] = paramToScreen(px, py);
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        });
+        ctx.stroke();
+
+        // Start point (hollow ring)
+        const [startX, startY] = paramToScreen(tr.path[0][0], tr.path[0][1]);
+        ctx.strokeStyle = 'rgba(212, 212, 216, 0.75)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(startX, startY, 3.5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Current head (solid white dot)
+        const [curX, curY] = paramToScreen(tr.x, tr.y);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(curX, curY, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Draw subtle -∇L direction vector at pointer probe
+      if (pointerParam) {
+        const [px, py] = pointerParam;
+        const [gx, gy] = evalGrad(px, py);
+        const [sx, sy] = paramToScreen(px, py);
+        const [tx, ty] = paramToScreen(px - gx * 0.14, py - gy * 0.14);
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+      }
+    }
+
+    rafId = requestAnimationFrame(render);
+
+    cleanupShader = () => {
+      cancelAnimationFrame(rafId);
+      hudCanvas.removeEventListener('pointermove', onPointerMove);
+      hudCanvas.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('resize', resize);
+      gl.deleteBuffer(buffer);
+      gl.deleteProgram(program);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+    };
+  }
+
+  document.addEventListener('astro:page-load', initShaderRoom);
+  document.addEventListener('astro:before-swap', () => {
+    cleanupShader?.();
+    cleanupShader = null;
+  });
+</script>

@@ -1,0 +1,586 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+
+const labEntries = (await getCollection('lab')).sort((a, b) => {
+  const aTime = a.data.publishedAt?.getTime() ?? 0;
+  const bTime = b.data.publishedAt?.getTime() ?? 0;
+  return bTime - aTime;
+});
+---
+
+<BaseLayout
+  title={`Lab — ${SITE.name}`}
+  description="Interactive k-Means Clustering & Voronoi Decision Boundary Visualizer + Lab Archive"
+>
+  <section class="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+    <!-- Header -->
+    <div class="mb-8 flex flex-col justify-between gap-4 border-b border-zinc-900 pb-6 md:flex-row md:items-end">
+      <div class="space-y-2">
+        <p class="font-mono text-[11px] uppercase tracking-widest text-zinc-500">
+          Lab / Interactive Machine Learning Visualizer
+        </p>
+        <h1 class="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+          k-Means Clustering &amp; Decision Regions
+        </h1>
+        <p class="max-w-xl text-sm text-zinc-400">
+          Click on the coordinate plane to inject data points, adjust <code class="font-mono text-zinc-200">K</code>, and step through Lloyd&apos;s algorithm to watch centroids and Voronoi boundaries converge.
+          <span class="mt-1 block text-xs text-zinc-500">좌표 평면에 데이터 포인트를 직접 추가하고 Step / Converge로 클러스터링 수렴 과정을 확인해 보세요.</span>
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3 font-mono text-[11px] text-zinc-500">
+        <span>ITER <strong id="km-iter" class="font-medium text-zinc-200">0</strong></span>
+        <span>·</span>
+        <span>SSE <strong id="km-sse" class="font-medium text-zinc-200">0.00</strong></span>
+        <span>·</span>
+        <span>N <strong id="km-count" class="font-medium text-zinc-200">0</strong></span>
+      </div>
+    </div>
+
+    <!-- Interactive ML Sandbox -->
+    <div class="border border-zinc-800/90 bg-[#0b0b0e]">
+      <!-- Controls Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-900 bg-[#09090b] px-4 py-3 font-mono text-[11px]">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            id="km-converge"
+            class="border border-zinc-200 bg-zinc-100 px-3 py-1 text-zinc-950 transition-colors hover:bg-white"
+          >
+            Converge
+          </button>
+          <button
+            type="button"
+            id="km-step"
+            class="border border-zinc-800 px-2.5 py-1 text-zinc-300 transition-colors hover:border-zinc-500 hover:text-white"
+          >
+            Step
+          </button>
+          <button
+            type="button"
+            id="km-reinit"
+            class="border border-zinc-800 px-2.5 py-1 text-zinc-300 transition-colors hover:border-zinc-500 hover:text-white"
+          >
+            Re-Init Centroids
+          </button>
+          <button
+            type="button"
+            id="km-clear"
+            class="border border-zinc-800 px-2.5 py-1 text-zinc-500 transition-colors hover:border-zinc-500 hover:text-zinc-200"
+          >
+            Clear
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-1.5">
+            <label for="km-k" class="text-zinc-500">K</label>
+            <select
+              id="km-k"
+              class="border border-zinc-800 bg-[#0b0b0e] px-2 py-1 text-zinc-200 focus:border-zinc-500 focus:outline-none"
+            >
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4" selected>4</option>
+              <option value="5">5</option>
+              <option value="6">6</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <label for="km-dataset" class="text-zinc-500">DATASET</label>
+            <select
+              id="km-dataset"
+              class="border border-zinc-800 bg-[#0b0b0e] px-2 py-1 text-zinc-200 focus:border-zinc-500 focus:outline-none"
+            >
+              <option value="blobs" selected>Gaussian Blobs</option>
+              <option value="moons">Two Moons</option>
+              <option value="rings">Concentric Rings</option>
+              <option value="uniform">Uniform Random</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Canvas Viewport -->
+      <div class="relative">
+        <canvas
+          id="km-canvas"
+          class="block h-[380px] w-full cursor-crosshair touch-none sm:h-[460px]"
+          aria-label="Interactive k-Means Clustering Visualizer"
+        ></canvas>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-900 bg-[#09090b] px-4 py-2 font-mono text-[10px] text-zinc-600">
+        <span>CLICK TO ADD DATA POINT · + = CLUSTER CENTROID · SHADING = VORONOI PARTITION</span>
+        <span id="km-status" class="text-zinc-400">READY</span>
+      </div>
+    </div>
+
+    <!-- Published Experiments / Products Archive -->
+    <div class="mt-14 border-t border-zinc-900 pt-10">
+      <div class="mb-6 flex items-baseline justify-between">
+        <h2 class="font-mono text-xs uppercase tracking-widest text-zinc-400">
+          Published Archive
+        </h2>
+        <span class="font-mono text-[11px] text-zinc-600">
+          {labEntries.length} items
+        </span>
+      </div>
+
+      {labEntries.length > 0 ? (
+        <div class="divide-y divide-zinc-900 border-y border-zinc-900">
+          {labEntries.map((entry) => (
+            <a
+              href={`/lab/${entry.id}`}
+              class="group flex flex-col justify-between gap-2 py-5 transition-colors hover:bg-zinc-950/60 sm:flex-row sm:items-center sm:px-3"
+            >
+              <div class="space-y-1">
+                <div class="flex items-center gap-3 font-mono text-[11px] text-zinc-500">
+                  <span>{entry.data.code}</span>
+                  <span>{entry.data.status}</span>
+                </div>
+                <h3 class="text-base font-medium text-zinc-100 group-hover:text-white">
+                  {entry.data.title}
+                </h3>
+                <p class="text-xs text-zinc-400">{entry.data.summary}</p>
+              </div>
+              <span class="font-mono text-xs text-zinc-600 group-hover:text-zinc-200">
+                View →
+              </span>
+            </a>
+          ))}
+        </div>
+      ) : (
+        <div class="flex flex-col justify-between gap-4 border border-zinc-900 bg-[#0b0b0e] p-6 sm:flex-row sm:items-center">
+          <div class="space-y-1">
+            <p class="text-sm text-zinc-300">
+              공개된 프로덕트 및 외부 프로젝트 아카이브는 현재 비어 있습니다.
+            </p>
+            <p class="text-xs text-zinc-500">
+              현재는 IT·AI·Data 교육 및 훈련에 집중하고 있으며, 추후 정리된 학습 도구와 작업물부터 이곳에 기록됩니다.
+            </p>
+          </div>
+          <a
+            href="/shader"
+            class="shrink-0 font-mono text-xs text-zinc-400 underline decoration-zinc-700 underline-offset-4 transition-colors hover:text-white"
+          >
+            Next: GPU Loss Landscape →
+          </a>
+        </div>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  let cleanupKMeans: (() => void) | null = null;
+
+  function initKMeans() {
+    cleanupKMeans?.();
+    cleanupKMeans = null;
+
+    const canvas = document.getElementById('km-canvas') as HTMLCanvasElement | null;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const iterEl = document.getElementById('km-iter');
+    const sseEl = document.getElementById('km-sse');
+    const countEl = document.getElementById('km-count');
+    const statusEl = document.getElementById('km-status');
+
+    const convergeBtn = document.getElementById('km-converge');
+    const stepBtn = document.getElementById('km-step');
+    const reinitBtn = document.getElementById('km-reinit');
+    const clearBtn = document.getElementById('km-clear');
+    const kSelect = document.getElementById('km-k') as HTMLSelectElement | null;
+    const datasetSelect = document.getElementById('km-dataset') as HTMLSelectElement | null;
+
+    interface Point {
+      x: number; // normalized [0, 1]
+      y: number; // normalized [0, 1]
+      cluster: number;
+    }
+
+    interface Centroid {
+      x: number;
+      y: number;
+    }
+
+    // Distinct monochrome luminance levels for Voronoi regions & points
+    const REGION_FILLS = [
+      'rgba(255, 255, 255, 0.025)',
+      'rgba(255, 255, 255, 0.055)',
+      'rgba(255, 255, 255, 0.085)',
+      'rgba(255, 255, 255, 0.04)',
+      'rgba(255, 255, 255, 0.07)',
+      'rgba(255, 255, 255, 0.10)',
+    ];
+
+    const POINT_SHADES = ['#f4f4f5', '#d4d4d8', '#a1a1aa', '#e4e4e7', '#71717a', '#ffffff'];
+
+    let points: Point[] = [];
+    let centroids: Centroid[] = [];
+    let iteration = 0;
+    let timerId: number | null = null;
+    let width = 0;
+    let height = 0;
+
+    function randNormal() {
+      let u = 0;
+      let v = 0;
+      while (u === 0) u = Math.random();
+      while (v === 0) v = Math.random();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function generateDataset(type: string) {
+      stopAuto();
+      points = [];
+      const n = 140;
+
+      if (type === 'blobs') {
+        const centers = [
+          [0.26, 0.3],
+          [0.72, 0.28],
+          [0.32, 0.74],
+          [0.74, 0.72],
+        ];
+        for (let i = 0; i < n; i++) {
+          const [cx, cy] = centers[i % centers.length];
+          const x = Math.min(0.95, Math.max(0.05, cx + randNormal() * 0.075));
+          const y = Math.min(0.95, Math.max(0.05, cy + randNormal() * 0.075));
+          points.push({ x, y, cluster: 0 });
+        }
+      } else if (type === 'moons') {
+        for (let i = 0; i < n; i++) {
+          const half = i < n / 2;
+          const angle = Math.random() * Math.PI;
+          const noiseX = randNormal() * 0.025;
+          const noiseY = randNormal() * 0.025;
+          const x = half
+            ? 0.38 + Math.cos(angle) * 0.22 + noiseX
+            : 0.62 - Math.cos(angle) * 0.22 + noiseX;
+          const y = half
+            ? 0.56 - Math.sin(angle) * 0.24 + noiseY
+            : 0.44 + Math.sin(angle) * 0.24 + noiseY;
+          points.push({
+            x: Math.min(0.95, Math.max(0.05, x)),
+            y: Math.min(0.95, Math.max(0.05, y)),
+            cluster: 0,
+          });
+        }
+      } else if (type === 'rings') {
+        for (let i = 0; i < n; i++) {
+          const inner = i < n / 2;
+          const angle = Math.random() * Math.PI * 2;
+          const r = (inner ? 0.14 : 0.32) + randNormal() * 0.025;
+          points.push({
+            x: Math.min(0.95, Math.max(0.05, 0.5 + Math.cos(angle) * r)),
+            y: Math.min(0.95, Math.max(0.05, 0.5 + Math.sin(angle) * r)),
+            cluster: 0,
+          });
+        }
+      } else {
+        for (let i = 0; i < n; i++) {
+          points.push({
+            x: 0.06 + Math.random() * 0.88,
+            y: 0.06 + Math.random() * 0.88,
+            cluster: 0,
+          });
+        }
+      }
+
+      initCentroids();
+    }
+
+    function initCentroids() {
+      stopAuto();
+      const k = Number(kSelect?.value ?? 4);
+      iteration = 0;
+      centroids = [];
+
+      if (points.length >= k) {
+        // Pick random distinct data points as initial centroids
+        const used = new Set<number>();
+        while (centroids.length < k) {
+          const idx = Math.floor(Math.random() * points.length);
+          if (!used.has(idx)) {
+            used.add(idx);
+            centroids.push({ x: points[idx].x, y: points[idx].y });
+          }
+        }
+      } else {
+        for (let i = 0; i < k; i++) {
+          centroids.push({
+            x: 0.15 + Math.random() * 0.7,
+            y: 0.15 + Math.random() * 0.7,
+          });
+        }
+      }
+
+      assignPoints();
+      if (statusEl) statusEl.textContent = 'INITIALIZED';
+      render();
+    }
+
+    function assignPoints(): boolean {
+      let changed = false;
+      for (const p of points) {
+        let best = 0;
+        let bestDist = Infinity;
+        for (let c = 0; c < centroids.length; c++) {
+          const dx = p.x - centroids[c].x;
+          const dy = p.y - centroids[c].y;
+          const d = dx * dx + dy * dy;
+          if (d < bestDist) {
+            bestDist = d;
+            best = c;
+          }
+        }
+        if (p.cluster !== best) {
+          p.cluster = best;
+          changed = true;
+        }
+      }
+      return changed;
+    }
+
+    function stepOnce(): boolean {
+      if (points.length === 0 || centroids.length === 0) return false;
+
+      const sumX = new Float64Array(centroids.length);
+      const sumY = new Float64Array(centroids.length);
+      const cnt = new Uint32Array(centroids.length);
+
+      for (const p of points) {
+        sumX[p.cluster] += p.x;
+        sumY[p.cluster] += p.y;
+        cnt[p.cluster]++;
+      }
+
+      let moved = 0;
+      for (let c = 0; c < centroids.length; c++) {
+        if (cnt[c] > 0) {
+          const nx = sumX[c] / cnt[c];
+          const ny = sumY[c] / cnt[c];
+          moved += Math.hypot(nx - centroids[c].x, ny - centroids[c].y);
+          centroids[c].x = nx;
+          centroids[c].y = ny;
+        }
+      }
+
+      const reassigned = assignPoints();
+      iteration++;
+
+      const stillChanging = reassigned || moved > 0.0008;
+      if (statusEl) {
+        statusEl.textContent = stillChanging ? `ITERATION ${iteration}` : `CONVERGED @ ${iteration}`;
+      }
+      render();
+      return stillChanging;
+    }
+
+    function computeSSE() {
+      let sse = 0;
+      for (const p of points) {
+        const c = centroids[p.cluster];
+        if (!c) continue;
+        const dx = p.x - c.x;
+        const dy = p.y - c.y;
+        sse += dx * dx + dy * dy;
+      }
+      return sse;
+    }
+
+    function stopAuto() {
+      if (timerId !== null) {
+        window.clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    function resize() {
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+      render();
+    }
+
+    function render() {
+      if (!ctx) return;
+      ctx.fillStyle = '#0b0b0e';
+      ctx.fillRect(0, 0, width, height);
+
+      // Draw monochrome Voronoi decision regions (coarse pixel grid for 60fps speed)
+      if (centroids.length > 0) {
+        const stepPx = 6;
+        const cols = Math.ceil(width / stepPx);
+        const rows = Math.ceil(height / stepPx);
+        const owner = new Int8Array(cols * rows);
+
+        for (let gy = 0; gy < rows; gy++) {
+          const ny = ((gy + 0.5) * stepPx) / height;
+          for (let gx = 0; gx < cols; gx++) {
+            const nx = ((gx + 0.5) * stepPx) / width;
+            let best = 0;
+            let bestD = Infinity;
+            for (let c = 0; c < centroids.length; c++) {
+              const dx = nx - centroids[c].x;
+              const dy = ny - centroids[c].y;
+              const d = dx * dx + dy * dy;
+              if (d < bestD) {
+                bestD = d;
+                best = c;
+              }
+            }
+            owner[gy * cols + gx] = best;
+            ctx.fillStyle = REGION_FILLS[best % REGION_FILLS.length];
+            ctx.fillRect(gx * stepPx, gy * stepPx, stepPx, stepPx);
+          }
+        }
+
+        // Draw crisp decision boundary edges where adjacent cells differ
+        ctx.fillStyle = 'rgba(244, 244, 245, 0.22)';
+        for (let gy = 0; gy < rows - 1; gy++) {
+          for (let gx = 0; gx < cols - 1; gx++) {
+            const cur = owner[gy * cols + gx];
+            if (cur !== owner[gy * cols + gx + 1] || cur !== owner[(gy + 1) * cols + gx]) {
+              ctx.fillRect(gx * stepPx, gy * stepPx, 1.5, 1.5);
+            }
+          }
+        }
+      }
+
+      // Subtle coordinate grid
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 10; i++) {
+        const x = (width / 10) * i;
+        const y = (height / 10) * i;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+
+      // Connect points lightly to their assigned centroid
+      ctx.lineWidth = 0.7;
+      for (const p of points) {
+        const c = centroids[p.cluster];
+        if (!c) continue;
+        ctx.strokeStyle = 'rgba(212, 212, 216, 0.14)';
+        ctx.beginPath();
+        ctx.moveTo(p.x * width, p.y * height);
+        ctx.lineTo(c.x * width, c.y * height);
+        ctx.stroke();
+      }
+
+      // Draw data points
+      for (const p of points) {
+        const px = p.x * width;
+        const py = p.y * height;
+        ctx.fillStyle = POINT_SHADES[p.cluster % POINT_SHADES.length];
+        ctx.beginPath();
+        ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Draw Centroids as stark engineering crosshairs
+      centroids.forEach((c, idx) => {
+        const cx = c.x * width;
+        const cy = c.y * height;
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(cx - 12, cy);
+        ctx.lineTo(cx + 12, cy);
+        ctx.moveTo(cx, cy - 12);
+        ctx.lineTo(cx, cy + 12);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillText(`C${idx + 1}`, cx + 11, cy - 10);
+      });
+
+      if (iterEl) iterEl.textContent = String(iteration);
+      if (sseEl) sseEl.textContent = computeSSE().toFixed(3);
+      if (countEl) countEl.textContent = String(points.length);
+    }
+
+    function onCanvasClick(e: PointerEvent) {
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const nx = Math.min(0.98, Math.max(0.02, (e.clientX - rect.left) / rect.width));
+      const ny = Math.min(0.98, Math.max(0.02, (e.clientY - rect.top) / rect.height));
+      points.push({ x: nx, y: ny, cluster: 0 });
+      assignPoints();
+      render();
+    }
+
+    canvas.addEventListener('pointerdown', onCanvasClick);
+
+    stepBtn?.addEventListener('click', () => {
+      stopAuto();
+      stepOnce();
+    });
+
+    convergeBtn?.addEventListener('click', () => {
+      stopAuto();
+      if (statusEl) statusEl.textContent = 'OPTIMIZING...';
+      timerId = window.setInterval(() => {
+        const cont = stepOnce();
+        if (!cont) stopAuto();
+      }, 240);
+    });
+
+    reinitBtn?.addEventListener('click', initCentroids);
+
+    clearBtn?.addEventListener('click', () => {
+      stopAuto();
+      points = [];
+      iteration = 0;
+      if (statusEl) statusEl.textContent = 'CLEARED — CLICK TO ADD POINTS';
+      render();
+    });
+
+    kSelect?.addEventListener('change', initCentroids);
+    datasetSelect?.addEventListener('change', () => {
+      generateDataset(datasetSelect.value);
+    });
+
+    window.addEventListener('resize', resize);
+    resize();
+    generateDataset('blobs');
+
+    cleanupKMeans = () => {
+      stopAuto();
+      canvas.removeEventListener('pointerdown', onCanvasClick);
+      window.removeEventListener('resize', resize);
+    };
+  }
+
+  document.addEventListener('astro:page-load', initKMeans);
+  document.addEventListener('astro:before-swap', () => {
+    cleanupKMeans?.();
+    cleanupKMeans = null;
+  });
+</script>

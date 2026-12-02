@@ -1,0 +1,445 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE, CURRICULUM_NODES, CURRICULUM_LINKS } from '../config/site';
+
+const graphPayload = JSON.stringify({
+  nodes: CURRICULUM_NODES,
+  links: CURRICULUM_LINKS,
+});
+---
+
+<BaseLayout
+  title={`Curriculum — ${SITE.name}`}
+  description="ExpandSource Lab IT·AI 교육 및 훈련 영역 인터랙티브 D3.js 지식 그래프"
+>
+  <section class="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+    <!-- Quiet Header -->
+    <div class="mb-8 flex flex-col justify-between gap-4 border-b border-zinc-900 pb-6 md:flex-row md:items-end">
+      <div class="space-y-2">
+        <p class="font-mono text-[11px] uppercase tracking-widest text-zinc-500">
+          Curriculum Map / D3.js Force Physics
+        </p>
+        <h1 class="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
+          Education &amp; Training Graph
+        </h1>
+        <p class="max-w-xl text-sm text-zinc-400">
+          Drag, zoom, or select any node to inspect how ExpandSource Lab connects applied AI, cloud backend, data DX, and cohort training.
+          <span class="mt-1 block text-xs text-zinc-500">노드를 드래그하거나 클릭해 엑소랩의 IT·AI 교육 도메인과 연결 구조를 탐색해 보세요.</span>
+        </p>
+      </div>
+
+      <!-- Filter & Reset Controls -->
+      <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+        <button
+          type="button"
+          data-filter="all"
+          class="graph-filter-btn border border-zinc-300 bg-zinc-100 px-2.5 py-1 text-zinc-950 transition-colors"
+        >
+          All
+        </button>
+        <button
+          type="button"
+          data-filter="domain"
+          class="graph-filter-btn border border-zinc-800 bg-transparent px-2.5 py-1 text-zinc-400 transition-colors hover:border-zinc-600 hover:text-zinc-200"
+        >
+          Domains
+        </button>
+        <button
+          type="button"
+          data-filter="topic"
+          class="graph-filter-btn border border-zinc-800 bg-transparent px-2.5 py-1 text-zinc-400 transition-colors hover:border-zinc-600 hover:text-zinc-200"
+        >
+          Topics
+        </button>
+        <button
+          type="button"
+          data-filter="audience"
+          class="graph-filter-btn border border-zinc-800 bg-transparent px-2.5 py-1 text-zinc-400 transition-colors hover:border-zinc-600 hover:text-zinc-200"
+        >
+          Audience
+        </button>
+        <button
+          type="button"
+          id="graph-reset-btn"
+          class="ml-1 border border-zinc-800 px-2.5 py-1 text-zinc-500 transition-colors hover:border-zinc-600 hover:text-zinc-200"
+        >
+          Reset
+        </button>
+      </div>
+    </div>
+
+    <!-- Graph + Inspector Split -->
+    <div class="grid gap-6 lg:grid-cols-12">
+      <!-- D3 Interactive Canvas -->
+      <div class="relative overflow-hidden border border-zinc-800/90 bg-[#0b0b0e] lg:col-span-8">
+        <div class="pointer-events-none absolute top-3 left-3 z-10 flex items-center gap-3 font-mono text-[10px] text-zinc-500">
+          <span>DRAG NODE</span>
+          <span>·</span>
+          <span>SCROLL TO ZOOM</span>
+          <span>·</span>
+          <span>CLICK TO INSPECT</span>
+        </div>
+
+        <svg
+          id="curriculum-graph"
+          class="h-[460px] w-full cursor-grab active:cursor-grabbing sm:h-[540px]"
+          aria-label="ExpandSource Lab 교육 도메인 네트워크 그래프"
+        ></svg>
+
+        <!-- Minimal Legend -->
+        <div class="flex flex-wrap items-center gap-4 border-t border-zinc-900 bg-[#09090b] px-4 py-2.5 font-mono text-[10px] text-zinc-500">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-2.5 w-2.5 rounded-full bg-zinc-100"></span>
+            Core
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-2.5 w-2.5 rounded-full border border-zinc-200 bg-zinc-700"></span>
+            Domain
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-2 w-2 rounded-full border border-zinc-500 bg-zinc-950"></span>
+            Topic
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-2 w-2 rounded-full border border-dashed border-zinc-400 bg-transparent"></span>
+            Audience
+          </span>
+        </div>
+      </div>
+
+      <!-- Node Inspector Drawer -->
+      <aside class="flex flex-col justify-between border border-zinc-800/90 bg-[#0b0b0e] p-6 lg:col-span-4">
+        <div id="node-inspector" class="space-y-5">
+          <div class="space-y-1.5 border-b border-zinc-900 pb-4">
+            <p id="inspector-group" class="font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+              CORE
+            </p>
+            <h2 id="inspector-title" class="text-xl font-semibold text-zinc-100">
+              ExpandSource Lab
+            </h2>
+          </div>
+
+          <p id="inspector-summary" class="text-sm leading-relaxed text-zinc-300">
+            IT · AI · Data 분야의 실무 교육과 훈련, 실습 콘텐츠 제작을 중심으로 운영하는 엑소랩입니다.
+          </p>
+
+          <div class="space-y-2">
+            <p class="font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+              Details
+            </p>
+            <ul id="inspector-details" class="space-y-2 text-xs leading-relaxed text-zinc-400"></ul>
+          </div>
+
+          <div class="space-y-2 border-t border-zinc-900 pt-4">
+            <p class="font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+              Connected Nodes
+            </p>
+            <div id="inspector-neighbors" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <div class="mt-8 border-t border-zinc-900 pt-4 font-mono text-[11px] text-zinc-600">
+          Next: <a href="/lab" class="text-zinc-300 underline decoration-zinc-700 underline-offset-4 hover:text-white">Lab 실험실 둘러보기 →</a>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Embedded Graph JSON -->
+    <script id="curriculum-graph-data" type="application/json" set:html={graphPayload}></script>
+  </section>
+</BaseLayout>
+
+<script>
+  import * as d3 from 'd3';
+
+  interface SimNode extends d3.SimulationNodeDatum {
+    id: string;
+    label: string;
+    group: 'core' | 'domain' | 'topic' | 'audience';
+    radius: number;
+    summary: string;
+    details: string[];
+  }
+
+  interface SimLink extends d3.SimulationLinkDatum<SimNode> {
+    source: string | SimNode;
+    target: string | SimNode;
+    weight?: number;
+  }
+
+  let cleanupGraph: (() => void) | null = null;
+
+  function initCurriculumGraph() {
+    cleanupGraph?.();
+    cleanupGraph = null;
+
+    const svgEl = document.getElementById('curriculum-graph') as SVGSVGElement | null;
+    const dataEl = document.getElementById('curriculum-graph-data');
+    if (!svgEl || !dataEl || !dataEl.textContent) return;
+
+    const raw = JSON.parse(dataEl.textContent) as {
+      nodes: SimNode[];
+      links: SimLink[];
+    };
+
+    const nodes: SimNode[] = raw.nodes.map((n) => ({ ...n }));
+    const links: SimLink[] = raw.links.map((l) => ({ ...l }));
+
+    const svg = d3.select(svgEl);
+    svg.selectAll('*').remove();
+
+    const width = svgEl.clientWidth || 720;
+    const height = svgEl.clientHeight || 520;
+
+    svg.attr('viewBox', `0 0 ${width} ${height}`);
+
+    const container = svg.append('g');
+
+    // Zoom & Pan
+    const zoom = d3
+      .zoom<SVGSVGElement, unknown>()
+      .scaleExtent([0.6, 2.2])
+      .on('zoom', (event) => {
+        container.attr('transform', event.transform.toString());
+      });
+
+    svg.call(zoom);
+
+    // Adjacency map
+    const adjacency = new Map<string, Set<string>>();
+    nodes.forEach((n) => adjacency.set(n.id, new Set([n.id])));
+    links.forEach((l) => {
+      const s = typeof l.source === 'string' ? l.source : l.source.id;
+      const t = typeof l.target === 'string' ? l.target : l.target.id;
+      adjacency.get(s)?.add(t);
+      adjacency.get(t)?.add(s);
+    });
+
+    const nodeById = new Map(nodes.map((n) => [n.id, n]));
+
+    const simulation = d3
+      .forceSimulation<SimNode>(nodes)
+      .force(
+        'link',
+        d3
+          .forceLink<SimNode, SimLink>(links)
+          .id((d) => d.id)
+          .distance((d) => (d.weight === 2 ? 105 : 78))
+      )
+      .force('charge', d3.forceManyBody<SimNode>().strength(-360))
+      .force('center', d3.forceCenter(width / 2, height / 2))
+      .force(
+        'collide',
+        d3.forceCollide<SimNode>().radius((d) => d.radius + 18)
+      );
+
+    // Draw Links
+    const linkSel = container
+      .append('g')
+      .selectAll<SVGLineElement, SimLink>('line')
+      .data(links)
+      .join('line')
+      .attr('stroke', '#27272a')
+      .attr('stroke-width', (d) => (d.weight === 2 ? 1.5 : 1))
+      .attr('stroke-opacity', 0.85);
+
+    // Draw Node Groups
+    const nodeSel = container
+      .append('g')
+      .selectAll<SVGGElement, SimNode>('g')
+      .data(nodes)
+      .join('g')
+      .style('cursor', 'pointer');
+
+    nodeSel
+      .append('circle')
+      .attr('r', (d) => d.radius)
+      .attr('fill', (d) => {
+        if (d.group === 'core') return '#f4f4f5';
+        if (d.group === 'domain') return '#27272a';
+        if (d.group === 'topic') return '#09090b';
+        return '#09090b';
+      })
+      .attr('stroke', (d) => {
+        if (d.group === 'core') return '#ffffff';
+        if (d.group === 'domain') return '#d4d4d8';
+        if (d.group === 'topic') return '#71717a';
+        return '#a1a1aa';
+      })
+      .attr('stroke-width', (d) => (d.group === 'domain' ? 1.5 : 1.2))
+      .attr('stroke-dasharray', (d) => (d.group === 'audience' ? '3 2' : 'none'));
+
+    nodeSel
+      .append('text')
+      .text((d) => d.label)
+      .attr('text-anchor', 'middle')
+      .attr('dy', (d) => d.radius + 14)
+      .attr('fill', (d) => (d.group === 'core' || d.group === 'domain' ? '#f4f4f5' : '#a1a1aa'))
+      .style('font-family', '"JetBrains Mono", monospace')
+      .style('font-size', (d) => (d.group === 'core' ? '11px' : '10px'))
+      .style('pointer-events', 'none')
+      .style('user-select', 'none');
+
+    // Drag behavior
+    const drag = d3
+      .drag<SVGGElement, SimNode>()
+      .on('start', (event, d) => {
+        if (!event.active) simulation.alphaTarget(0.25).restart();
+        d.fx = d.x;
+        d.fy = d.y;
+      })
+      .on('drag', (event, d) => {
+        d.fx = event.x;
+        d.fy = event.y;
+      })
+      .on('end', (event, d) => {
+        if (!event.active) simulation.alphaTarget(0);
+        d.fx = null;
+        d.fy = null;
+      });
+
+    nodeSel.call(drag);
+
+    // Inspector Elements
+    const groupEl = document.getElementById('inspector-group');
+    const titleEl = document.getElementById('inspector-title');
+    const summaryEl = document.getElementById('inspector-summary');
+    const detailsEl = document.getElementById('inspector-details');
+    const neighborsEl = document.getElementById('inspector-neighbors');
+
+    let selectedId = 'exolab';
+    let activeFilter = 'all';
+
+    function renderHighlight() {
+      const neighbors = adjacency.get(selectedId) ?? new Set<string>();
+
+      nodeSel.transition().duration(180).attr('opacity', (d) => {
+        if (activeFilter !== 'all' && d.group !== activeFilter && d.group !== 'core') {
+          return 0.16;
+        }
+        return neighbors.has(d.id) ? 1 : 0.28;
+      });
+
+      nodeSel
+        .select('circle')
+        .transition()
+        .duration(180)
+        .attr('stroke-width', (d) => (d.id === selectedId ? 2.5 : d.group === 'domain' ? 1.5 : 1.2))
+        .attr('stroke', (d) => {
+          if (d.id === selectedId) return '#ffffff';
+          if (d.group === 'core') return '#ffffff';
+          if (d.group === 'domain') return '#d4d4d8';
+          return '#71717a';
+        });
+
+      linkSel
+        .transition()
+        .duration(180)
+        .attr('stroke', (l) => {
+          const s = typeof l.source === 'string' ? l.source : l.source.id;
+          const t = typeof l.target === 'string' ? l.target : l.target.id;
+          return s === selectedId || t === selectedId ? '#d4d4d8' : '#27272a';
+        })
+        .attr('stroke-opacity', (l) => {
+          const s = typeof l.source === 'string' ? l.source : l.source.id;
+          const t = typeof l.target === 'string' ? l.target : l.target.id;
+          return s === selectedId || t === selectedId ? 0.95 : 0.25;
+        });
+    }
+
+    function selectNode(id: string) {
+      const node = nodeById.get(id);
+      if (!node) return;
+      selectedId = id;
+
+      if (groupEl) groupEl.textContent = node.group.toUpperCase();
+      if (titleEl) titleEl.textContent = node.label;
+      if (summaryEl) summaryEl.textContent = node.summary;
+
+      if (detailsEl) {
+        detailsEl.innerHTML = '';
+        node.details.forEach((line) => {
+          const li = document.createElement('li');
+          li.className = 'flex items-start gap-2';
+          li.innerHTML = `<span class="mt-0.5 font-mono text-zinc-600">—</span><span></span>`;
+          const span = li.querySelector('span:last-child');
+          if (span) span.textContent = line;
+          detailsEl.appendChild(li);
+        });
+      }
+
+      if (neighborsEl) {
+        neighborsEl.innerHTML = '';
+        const connected = Array.from(adjacency.get(id) ?? []).filter((nid) => nid !== id);
+        connected.forEach((nid) => {
+          const target = nodeById.get(nid);
+          if (!target) return;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className =
+            'border border-zinc-800 bg-zinc-950 px-2 py-1 font-mono text-[10px] text-zinc-300 transition-colors hover:border-zinc-500 hover:text-white';
+          btn.textContent = target.label;
+          btn.addEventListener('click', () => selectNode(target.id));
+          neighborsEl.appendChild(btn);
+        });
+      }
+
+      renderHighlight();
+    }
+
+    nodeSel.on('click', (_event, d) => {
+      selectNode(d.id);
+    });
+
+    // Filter buttons
+    const filterButtons = document.querySelectorAll<HTMLButtonElement>('.graph-filter-btn');
+    filterButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.dataset.filter || 'all';
+        filterButtons.forEach((b) => {
+          const isCurrent = b === btn;
+          b.className = isCurrent
+            ? 'graph-filter-btn border border-zinc-300 bg-zinc-100 px-2.5 py-1 text-zinc-950 transition-colors'
+            : 'graph-filter-btn border border-zinc-800 bg-transparent px-2.5 py-1 text-zinc-400 transition-colors hover:border-zinc-600 hover:text-zinc-200';
+        });
+        renderHighlight();
+      });
+    });
+
+    // Reset button
+    const resetBtn = document.getElementById('graph-reset-btn');
+    resetBtn?.addEventListener('click', () => {
+      svg.transition().duration(300).call(zoom.transform, d3.zoomIdentity);
+      activeFilter = 'all';
+      filterButtons.forEach((b) => {
+        const isAll = b.dataset.filter === 'all';
+        b.className = isAll
+          ? 'graph-filter-btn border border-zinc-300 bg-zinc-100 px-2.5 py-1 text-zinc-950 transition-colors'
+          : 'graph-filter-btn border border-zinc-800 bg-transparent px-2.5 py-1 text-zinc-400 transition-colors hover:border-zinc-600 hover:text-zinc-200';
+      });
+      selectNode('exolab');
+    });
+
+    simulation.on('tick', () => {
+      linkSel
+        .attr('x1', (d) => (d.source as SimNode).x ?? 0)
+        .attr('y1', (d) => (d.source as SimNode).y ?? 0)
+        .attr('x2', (d) => (d.target as SimNode).x ?? 0)
+        .attr('y2', (d) => (d.target as SimNode).y ?? 0);
+
+      nodeSel.attr('transform', (d) => `translate(${d.x ?? 0},${d.y ?? 0})`);
+    });
+
+    selectNode('exolab');
+
+    cleanupGraph = () => {
+      simulation.stop();
+    };
+  }
+
+  document.addEventListener('astro:page-load', initCurriculumGraph);
+  document.addEventListener('astro:before-swap', () => {
+    cleanupGraph?.();
+    cleanupGraph = null;
+  });
+</script>
