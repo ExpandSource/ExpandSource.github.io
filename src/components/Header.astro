@@ -4,16 +4,17 @@ import { SITE } from '../config/site';
 const pathname = Astro.url.pathname;
 
 const navLinks = [
-  { label: 'Curriculum', href: '/curriculum' },
-  { label: 'Roadmap', href: '/roadmap' },
-  { label: 'Lab', href: '/lab' },
-  { label: 'Shader', href: '/shader' },
-  { label: 'About', href: '/about' },
+  { label: 'Curriculum', href: '/curriculum/' },
+  { label: 'Roadmap', href: '/roadmap/' },
+  { label: 'Lab', href: '/lab/' },
+  { label: 'Shader', href: '/shader/' },
+  { label: 'About', href: '/about/' },
 ];
 
 function isActive(href: string) {
   if (href === '/') return pathname === '/';
-  return pathname === href || pathname.startsWith(`${href}/`);
+  const normalized = pathname.endsWith('/') ? pathname : `${pathname}/`;
+  return normalized === href || normalized.startsWith(href);
 }
 ---
 

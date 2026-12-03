@@ -134,7 +134,7 @@ const labEntries = (await getCollection('lab')).sort((a, b) => {
         <div class="divide-y divide-zinc-900 border-y border-zinc-900">
           {labEntries.map((entry) => (
             <a
-              href={`/lab/${entry.id}`}
+              href={`/lab/${entry.id}/`}
               class="group flex flex-col justify-between gap-2 py-5 transition-colors hover:bg-zinc-950/60 sm:flex-row sm:items-center sm:px-3"
             >
               <div class="space-y-1">
@@ -164,7 +164,7 @@ const labEntries = (await getCollection('lab')).sort((a, b) => {
             </p>
           </div>
           <a
-            href="/shader"
+            href="/shader/"
             class="shrink-0 font-mono text-xs text-zinc-400 underline decoration-zinc-700 underline-offset-4 transition-colors hover:text-white"
           >
             Next: GPU Loss Landscape →
